@@ -39,6 +39,7 @@ class PlayerUiState(@Suppress("unused") private val appContext: Context) {
     var speed by mutableStateOf(1f)
     var repeatMode by mutableStateOf(0)   // 0 seq-stop, 1 all, 2 one, 3 shuffle
     var fullscreen by mutableStateOf(false)
+    var isInPip by mutableStateOf(false)
 
     // subtitles
     var showSubtitles by mutableStateOf(true)

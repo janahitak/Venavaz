@@ -48,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -106,6 +108,7 @@ fun VenavazApp(context: Context) {
     val state = remember { PlayerUi.ensure(appCtx) }
     val dataStoreManager = remember { DataStoreManager(appCtx) }
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
 
     var granted by remember { mutableStateOf(hasMediaPermissions(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -201,7 +204,7 @@ fun VenavazApp(context: Context) {
     Scaffold(
         containerColor = BlackBg,
         topBar = {
-            if (!state.fullscreen) {
+            if (!state.fullscreen && !state.isInPip) {
                 TopAppBar(
                     title = {
                         Text(
@@ -236,13 +239,16 @@ fun VenavazApp(context: Context) {
             }
         },
         bottomBar = {
-            if (!state.fullscreen) {
+            if (!state.fullscreen && !state.isInPip) {
                 NavigationBar(containerColor = SurfaceBg) {
                     TAB_ITEMS.forEachIndexed { index, item ->
                         val selected = currentTab == index
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { currentTab = index },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                currentTab = index
+                            },
                             icon = {
                                 Icon(
                                     imageVector = item.icon,

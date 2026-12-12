@@ -45,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -65,6 +67,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -126,6 +129,18 @@ fun PlayerScreen(context: Context, state: PlayerUiState) {
                 }
             }
         }
+    }
+
+    // Picture-in-Picture mode: fill entire PiP window with video + subtitles only (no controls)
+    if (state.isInPip) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(BlackBg)
+        ) {
+            VideoOrEmblemArea(state = state)
+        }
+        return
     }
 
     // True Fullscreen mode: fill entire screen with video + subtitles + exit button
@@ -222,26 +237,28 @@ fun PlayerScreen(context: Context, state: PlayerUiState) {
                 fontWeight = FontWeight.Bold
             )
 
-            Slider(
-                value = if (state.durationMs > 0) {
-                    displayPosMs.toFloat().coerceIn(0f, state.durationMs.toFloat())
-                } else 0f,
-                onValueChange = {
-                    isDraggingSlider = true
-                    dragPositionMs = it
-                },
-                onValueChangeFinished = {
-                    player.seekTo(dragPositionMs.toLong())
-                    isDraggingSlider = false
-                },
-                valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics {
-                        contentDescription = "نوار پیشرفت زمان پخش"
-                        stateDescription = "$posLabel از $durLabel"
-                    }
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Slider(
+                    value = if (state.durationMs > 0) {
+                        displayPosMs.toFloat().coerceIn(0f, state.durationMs.toFloat())
+                    } else 0f,
+                    onValueChange = {
+                        isDraggingSlider = true
+                        dragPositionMs = it
+                    },
+                    onValueChangeFinished = {
+                        player.seekTo(dragPositionMs.toLong())
+                        isDraggingSlider = false
+                    },
+                    valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            contentDescription = "نوار پیشرفت زمان پخش"
+                            stateDescription = "$posLabel از $durLabel"
+                        }
+                )
+            }
 
             // Transport row — ABSOLUTE RTL order (first child renders FAR RIGHT):
             // Far Right: Next | Inner Right: Forward | Center: Play/Pause
