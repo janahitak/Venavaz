@@ -1,0 +1,104 @@
+name: Build Release APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Assemble release (arm64-v8a, armeabi-v7a, universal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64}" ]; then
+            echo "::error::Secret KEYSTORE_BASE64 is not set on this repository."
+            exit 1
+          fi
+          if [ -z "${KEYSTORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ] || [ -z "${KEY_PASSWORD}" ]; then
+            echo "::error::One of KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD secrets is missing."
+            exit 1
+          fi
+          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > venavaz-release.jks
+          cat > keystore.properties <<EOF
+          storeFile=venavaz-release.jks
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+          if ! keytool -list -keystore venavaz-release.jks -storepass "${KEYSTORE_PASSWORD}" -alias "${KEY_ALIAS}" > /dev/null 2>&1; then
+            echo "::error::Keystore restored but the alias/password combination could not be read. Check KEY_ALIAS and KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          echo "Keystore restored and verified."
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Assemble release
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify three APKs were produced
+        run: |
+          set -euo pipefail
+          ls -l app/build/outputs/apk/release/
+          count=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | wc -l)
+          echo "APK count: ${count}"
+          if [ "${count}" -ne 3 ]; then
+            echo "::error::Expected 3 APKs (arm64-v8a, armeabi-v7a, universal) but found ${count}."
+            exit 1
+          fi
+
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: venavaz-arm64-v8a
+          path: app/build/outputs/apk/release/*arm64-v8a*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload armeabi-v7a APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: venavaz-armeabi-v7a
+          path: app/build/outputs/apk/release/*armeabi-v7a*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: venavaz-universal
+          path: app/build/outputs/apk/release/*universal*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up secrets
+        if: always()
+        run: rm -f venavaz-release.jks keystore.properties

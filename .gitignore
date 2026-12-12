@@ -1,0 +1,24 @@
+# ---- Secrets / signing (NEVER commit) ----
+venavaz-release.jks
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# ---- Gradle / build output ----
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ---- IDE / tooling ----
+.idea/
+*.iml
+*.hprof
+
+# ---- OS noise ----
+.DS_Store
+Thumbs.db
+desktop.ini

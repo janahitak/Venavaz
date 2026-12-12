@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- وجه عمق سه‌بعدی نرم (Soft 3D) -->
+    <path
+        android:fillColor="#D48800"
+        android:pathData="M35.50,44.60 Q35.50,33.50 45.18,38.93 L66.39,50.83 Q76.50,56.50 66.39,62.17 L45.18,74.07 Q35.50,79.50 35.50,68.40 Z" />
+
+    <!-- رویه اصلی مثلث پخش طلایی -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M35.00,40.10 Q35.00,29.00 44.68,34.43 L65.89,46.33 Q76.00,52.00 65.89,57.67 L44.68,69.57 Q35.00,75.00 35.00,63.90 Z" />
+
+    <!-- موج صدای داخلی سفید -->
+    <path
+        android:pathData="M43.19,45.98 A9.00,9.00 0 0 1 43.19,58.02"
+        android:strokeWidth="3.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- موج صدای بیرونی سفید -->
+    <path
+        android:pathData="M48.17,40.33 A16.50,16.50 0 0 1 48.17,63.67"
+        android:strokeWidth="3.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>
