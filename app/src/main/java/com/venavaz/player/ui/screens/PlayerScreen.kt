@@ -3,6 +3,7 @@ package com.venavaz.player.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,6 +76,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -105,10 +108,6 @@ fun PlayerScreen(context: Context, state: PlayerUiState) {
     var subMenuOpen by remember { mutableStateOf(false) }
     var volMenuOpen by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
-
-    // smooth slider dragging without fighting 250ms polling updates
-    var isDraggingSlider by remember { mutableStateOf(false) }
-    var dragPositionMs by remember { mutableFloatStateOf(0f) }
 
     val srtPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -227,59 +226,37 @@ fun PlayerScreen(context: Context, state: PlayerUiState) {
                 overflow = TextOverflow.Ellipsis
             )
 
-            val displayPosMs = if (isDraggingSlider) dragPositionMs.toLong() else state.positionMs
-            val posLabel = formatTime(displayPosMs)
-            val durLabel = formatTime(state.durationMs)
-            Text(
-                text = "زمان پخش: $posLabel از $durLabel",
-                color = White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Slider(
-                    value = if (state.durationMs > 0) {
-                        displayPosMs.toFloat().coerceIn(0f, state.durationMs.toFloat())
-                    } else 0f,
-                    onValueChange = {
-                        isDraggingSlider = true
-                        dragPositionMs = it
-                    },
-                    onValueChangeFinished = {
-                        player.seekTo(dragPositionMs.toLong())
-                        isDraggingSlider = false
-                    },
-                    valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            contentDescription = "نوار پیشرفت زمان پخش"
-                            stateDescription = "$posLabel از $durLabel"
-                        }
-                )
-            }
+            PlaybackProgressSection(state = state)
 
             // Transport row — ABSOLUTE RTL order (first child renders FAR RIGHT):
             // Far Right: Next | Inner Right: Forward | Center: Play/Pause
             // Inner Left: Backward | Far Left: Previous
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BigIconButton(Icons.Default.SkipNext, "آهنگ بعدی") {
+                BigIconButton(
+                    icon = Icons.Default.SkipNext,
+                    desc = "آهنگ بعدی",
+                    modifier = Modifier.weight(1f)
+                ) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     player.seekToNextMediaItem()
                 }
-                BigIconButton(Icons.Default.FastForward, "جلو بردن ${state.seekIncrement} ثانیه") {
+                BigIconButton(
+                    icon = Icons.Default.FastForward,
+                    desc = "جلو بردن ${state.seekIncrement} ثانیه",
+                    modifier = Modifier.weight(1f)
+                ) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    player.seekTo(player.currentPosition + state.seekIncrement * 1000L)
+                    seekByDelta(state.seekIncrement * 1000L)
                 }
                 BigIconButton(
-                    if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    if (state.isPlaying) "توقف" else "پخش",
-                    big = true
+                    icon = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    desc = if (state.isPlaying) "توقف" else "پخش",
+                    big = true,
+                    modifier = Modifier.weight(1.25f)
                 ) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (player.isPlaying) {
@@ -290,11 +267,19 @@ fun PlayerScreen(context: Context, state: PlayerUiState) {
                         state.announce("پخش ادامه یافت")
                     }
                 }
-                BigIconButton(Icons.Default.FastRewind, "عقب بردن ${state.seekIncrement} ثانیه") {
+                BigIconButton(
+                    icon = Icons.Default.FastRewind,
+                    desc = "عقب بردن ${state.seekIncrement} ثانیه",
+                    modifier = Modifier.weight(1f)
+                ) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    player.seekTo((player.currentPosition - state.seekIncrement * 1000L).coerceAtLeast(0L))
+                    seekByDelta(-state.seekIncrement * 1000L)
                 }
-                BigIconButton(Icons.Default.SkipPrevious, "آهنگ قبلی") {
+                BigIconButton(
+                    icon = Icons.Default.SkipPrevious,
+                    desc = "آهنگ قبلی",
+                    modifier = Modifier.weight(1f)
+                ) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     player.seekToPreviousMediaItem()
                 }
@@ -526,9 +511,21 @@ private fun VideoOrEmblemArea(state: PlayerUiState) {
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         useController = false
+                        isFocusable = false
+                        isFocusableInTouchMode = false
+                        isClickable = false
+                        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                         setPlayer(PlayerHolder.player)
                     }
+                },
+                update = { view ->
+                    if (view.player !== PlayerHolder.player) {
+                        view.player = PlayerHolder.player
+                    }
+                },
+                onRelease = { view ->
+                    view.player = null
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -572,19 +569,78 @@ private fun VideoOrEmblemArea(state: PlayerUiState) {
 }
 
 @Composable
-private fun BigIconButton(icon: ImageVector, desc: String, big: Boolean = false, onClick: () -> Unit) {
+private fun PlaybackProgressSection(state: PlayerUiState) {
+    val player = PlayerHolder.player
+    var isDraggingSlider by remember { mutableStateOf(false) }
+    var dragPositionMs by remember { mutableFloatStateOf(0f) }
+
+    val displayPosMs = if (isDraggingSlider) dragPositionMs.toLong() else state.positionMs
+    val posLabel = formatTime(displayPosMs)
+    val durLabel = formatTime(state.durationMs)
+    Text(
+        text = "زمان پخش: $posLabel از $durLabel",
+        color = White,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold
+    )
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Slider(
+            value = if (state.durationMs > 0) {
+                displayPosMs.toFloat().coerceIn(0f, state.durationMs.toFloat())
+            } else 0f,
+            onValueChange = {
+                isDraggingSlider = true
+                dragPositionMs = it
+            },
+            onValueChangeFinished = {
+                player.seekTo(dragPositionMs.toLong())
+                isDraggingSlider = false
+            },
+            valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = "نوار پیشرفت زمان پخش"
+                    stateDescription = "$posLabel از $durLabel"
+                }
+        )
+    }
+}
+
+private fun seekByDelta(deltaMs: Long) {
+    val player = PlayerHolder.player
+    val dur = player.duration
+    val target = player.currentPosition + deltaMs
+    val clamped = if (dur != C.TIME_UNSET && dur > 0L) {
+        val maxPos = if (deltaMs > 0L) (dur - 500L).coerceAtLeast(0L) else dur
+        target.coerceIn(0L, maxPos)
+    } else {
+        target.coerceAtLeast(0L)
+    }
+    player.seekTo(clamped)
+}
+
+@Composable
+private fun BigIconButton(
+    icon: ImageVector,
+    desc: String,
+    big: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier
-            .height(if (big) 84.dp else 68.dp)
-            .width(if (big) 84.dp else 68.dp)
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = if (big) 72.dp else 60.dp)
+            .height(if (big) 76.dp else 64.dp)
             .semantics { contentDescription = desc }
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = White,
-            modifier = Modifier.size(if (big) 52.dp else 38.dp)
+            modifier = Modifier.size(if (big) 48.dp else 34.dp)
         )
     }
 }

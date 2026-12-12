@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -109,6 +110,7 @@ fun VenavazApp(context: Context) {
     val dataStoreManager = remember { DataStoreManager(appCtx) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
 
     var granted by remember { mutableStateOf(hasMediaPermissions(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -246,6 +248,7 @@ fun VenavazApp(context: Context) {
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
+                                focusManager.clearFocus(force = true)
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 currentTab = index
                             },

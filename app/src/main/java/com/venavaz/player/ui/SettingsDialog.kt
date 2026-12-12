@@ -1,8 +1,9 @@
 package com.venavaz.player.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 val SEEK_OPTIONS = listOf(5, 10, 15, 30, 60)
 val FONT_SIZE_OPTIONS = listOf("کوچک", "بزرگ", "خیلی بزرگ")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
     state: PlayerUiState,
@@ -126,11 +128,10 @@ fun SettingsDialog(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() }
                 )
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     SEEK_OPTIONS.forEach { s ->
                         FilterChip(
@@ -160,11 +161,10 @@ fun SettingsDialog(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() }
                 )
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     FONT_SIZE_OPTIONS.forEachIndexed { i, name ->
                         FilterChip(
@@ -193,12 +193,12 @@ fun SettingsDialog(
                 }
 
                 Text(
-                    text = "Venavaz — نسخه 0.6.1",
+                    text = "Venavaz — نسخه 0.6.3",
                     color = DimWhite,
                     fontSize = 14.sp,
                     modifier = Modifier
                         .padding(top = 4.dp)
-                        .semantics { contentDescription = "وِناواز، نسخه 0.6.1" }
+                        .semantics { contentDescription = "وِناواز، نسخه 0.6.3" }
                 )
             }
         },
